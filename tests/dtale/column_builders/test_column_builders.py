@@ -372,6 +372,32 @@ def test_rolling(rolling_data):
 
 
 @pytest.mark.unit
+@pytest.mark.parametrize("on", [None, "date"])
+def test_rolling_export_matches_column(on):
+    df = pd.DataFrame(
+        {
+            "price": [10.0, 14.0, 18.0, 20.0],
+            "date": pd.date_range("2024-01-01", periods=4),
+        },
+        index=[3, 5, 7, 9],
+    )
+    build_data_inst({"1": df})
+    cfg = {
+        "col": "price",
+        "comp": "mean",
+        "window": "3",
+        "min_periods": 1,
+        "center": True,
+        "on": on,
+    }
+    builder = ColumnBuilder("1", "rolling", "moving average", cfg)
+    expected = builder.build_column()
+    exported = df.copy()
+    exec("\n".join(builder.build_code()), {"df": exported, "pd": pd})
+    pd.testing.assert_series_equal(exported["moving average"], expected)
+
+
+@pytest.mark.unit
 def test_exponential_smoothing(rolling_data):
     import dtale.views as views
 

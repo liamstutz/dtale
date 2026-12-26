@@ -1491,44 +1491,18 @@ class RollingBuilder(object):
         return pd.Series(vals, index=data.index, name=self.name)
 
     def build_code(self):
-        col, comp, window, center, rolling_kwargs = self._get_props()
-        rolling_kwargs_str = []
-        if rolling_kwargs.get("min_periods"):
-            rolling_kwargs_str.append(
-                "min_periods={}".format(rolling_kwargs["min_periods"])
-            )
-        if rolling_kwargs.get("center"):
-            rolling_kwargs_str.append("center=True")
-        for p in ["win_type", "on", "closed"]:
-            if rolling_kwargs.get(p):
-                rolling_kwargs_str.append("{}='{}'".format(p, rolling_kwargs[p]))
-        rolling_kwargs_str = ", ".join(rolling_kwargs_str)
-        if rolling_kwargs.get("on"):
-            code = [
-                "rolling_vals = df[['{}', '{}']].rolling(",
-                "\t{}{}".format(
-                    window,
-                    "" if not rolling_kwargs_str else ", {}".format(rolling_kwargs_str),
-                ),
-                ").{}()['{}']".format(comp, col),
-            ]
-        else:
-            code = [
-                "rolling_vals = df['{col}'].rolling({window}{kwargs}).{comp}()".format(
-                    col=col,
-                    window=window,
-                    kwargs=(
-                        ""
-                        if not rolling_kwargs_str
-                        else ", {}".format(rolling_kwargs_str)
-                    ),
-                    comp=comp,
-                )
-            ]
-        return code + [
-            "df.loc[:, '{name}'] = pd.Series(colling_vals, index=df.index, name='{name}')".format(
-                name=self.name
-            )
+        col, comp, window, _, rolling_kwargs = self._get_props()
+        kwargs = "".join(
+            ", {}={!r}".format(key, value) for key, value in rolling_kwargs.items()
+        )
+        on = rolling_kwargs.get("on")
+        source = [col, on] if on else col
+        selection = "[{!r}]".format(col) if on else ""
+        return [
+            "rolling_vals = df[{!r}].rolling({}{}){}.{}()".format(
+                source, window, kwargs, selection, comp
+            ),
+            "df.loc[:, {!r}] = rolling_vals".format(self.name),
         ]
 
 
